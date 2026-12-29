@@ -677,6 +677,9 @@
       function compareVersions(current, latest) {
           if (latest === 'error') return 'error';
 
+          // workspace:, file:, git and npm: specs, tags and "*" have no version to bump
+          if (!/^\s*(?:[\^~=]|[<>]=?)?\s*v?\d/.test(current)) return 'skipped';
+
           // Strip ^, ~, >=, <=, etc for comparison
           const cleanCurrent = current.replace(/^[^0-9]*/, '');
 
@@ -716,6 +719,7 @@
                   case 'minor': badgeClass = 'status-minor'; badgeText = 'MINOR'; break;
                   case 'patch': badgeClass = 'status-patch'; badgeText = 'PATCH'; break;
                   case 'error': badgeClass = 'status-current'; badgeText = 'ERR'; break;
+                  case 'skipped': badgeClass = 'status-current'; badgeText = 'SKIPPED'; break;
                   default: badgeClass = 'status-current'; badgeText = 'OK';
               }
 

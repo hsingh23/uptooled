@@ -24,6 +24,7 @@
   const shas = {};
   let editor;
   let currentPath = '';
+  let loadCount = 0;
   const requestedFile = new URLSearchParams(location.search).get('file');
   
   // Mobile sidebar toggle elements
@@ -191,7 +192,6 @@
   
   async function initRepo() {
     hideAuth();
-    initMobileToggle(); // Initialize mobile sidebar toggle
     const listed = await listFiles();
     if (listed) {
       if (requestedFile) {
@@ -202,28 +202,26 @@
     }
   }
   
+  function fileItem(name, path) {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = '#';
+    a.textContent = name;
+    a.addEventListener('click', e => { e.preventDefault(); loadFile(path); });
+    li.appendChild(a);
+    return li;
+  }
+  
   async function listFiles() {
     fileList.innerHTML = '';
-    const csvItem = document.createElement('li');
-    const csvLink = document.createElement('a');
-    csvLink.href = '#';
-    csvLink.textContent = 'external-sites.csv';
-    csvLink.addEventListener('click', e => { e.preventDefault(); loadFile('external-sites.csv'); });
-    csvItem.appendChild(csvLink);
-    fileList.appendChild(csvItem);
+    fileList.appendChild(fileItem('external-sites.csv', 'external-sites.csv'));
     
     const res = await apiRequest('tools');
     if (!res) return false;
     const items = await res.json();
     items.forEach(it => {
       if (it.type === 'file') {
-        const li = document.createElement('li');
-        const a = document.createElement('a');
-        a.href = '#';
-        a.textContent = it.name;
-        a.addEventListener('click', e => { e.preventDefault(); loadFile('tools/' + it.name); });
-        li.appendChild(a);
-        fileList.appendChild(li);
+        fileList.appendChild(fileItem(it.name, 'tools/' + it.name));
       }
     });
     return true;
@@ -256,7 +254,9 @@
   }
 
   async function loadFile(path) {
-    currentPath = path;
+    // Nothing can be saved until this file's own content is in the editor
+    const load = ++loadCount;
+    currentPath = '';
     currentPathEl.querySelector('span').textContent = path;
     setModeFromPath(path);
     updateUrlWithFile(path);
@@ -267,22 +267,16 @@
     }
     
     const res = await apiRequest(path, { allow404: true });
-    if (!res) return;
-    if (res.status === 404) {
-      editor.setValue('');
-      shas[path] = null;
-      
-      // Refresh CodeMirror after setting empty content
-      setTimeout(() => {
-        if (editor) {
-          editor.refresh();
-        }
-      }, 10);
+    const data = res && res.status !== 404 ? await res.json() : null;
+    if (load !== loadCount) return;
+    if (!res) {
+      currentPathEl.querySelector('span').textContent = '';
       return;
     }
-    const data = await res.json();
-    editor.setValue(base64DecodeUtf8(data.content.replace(/\n/g, '')));
-    shas[path] = data.sha;
+    editor.setValue(data ? base64DecodeUtf8(data.content.replace(/\n/g, '')) : '');
+    editor.clearHistory();
+    shas[path] = data ? data.sha : null;
+    currentPath = path;
     
     // Refresh CodeMirror after setting content
     setTimeout(() => {
@@ -328,6 +322,12 @@
       return;
     }
     
+    const parser = currentPath.endsWith('.html') ? 'html' : currentPath.endsWith('.css') ? 'css' : null;
+    if (!parser) {
+      showPopup('Prettify only works on HTML and CSS files');
+      return;
+    }
+    
     try {
       const content = editor.getValue();
       if (!content.trim()) {
@@ -336,7 +336,7 @@
       }
       
       const formatted = prettier.format(content, {
-        parser: 'html',
+        parser,
         plugins: prettierPlugins,
         tabWidth: 2,
         useTabs: false,
@@ -374,73 +374,86 @@
     window.location.href = baseUrl;
   }
   
-  async function saveCurrentFile() {
-    if (!currentPath) return;
-    const body = {
-      message: `Update ${currentPath}`,
-      content: base64EncodeUtf8(editor.getValue())
-    };
-    if (shas[currentPath]) body.sha = shas[currentPath];
-    const res = await apiRequest(currentPath, {
+  function putFile(path, message, sha) {
+    const body = { message, content: base64EncodeUtf8(editor.getValue()) };
+    if (sha) body.sha = sha;
+    return apiRequest(path, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
+  }
+  
+  function removeFile(path, message) {
+    return apiRequest(path, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, sha: shas[path] })
+    });
+  }
+  
+  function findLink(path) {
+    const name = path.split('/').pop();
+    return [...fileList.querySelectorAll('a')].find(a => a.textContent === name);
+  }
+  
+  async function saveCurrentFile() {
+    const path = currentPath;
+    if (!path) {
+      showPopup('No file loaded');
+      return;
+    }
+    const res = await putFile(path, `Update ${path}`, shas[path]);
     if (!res) return;
     const data = await res.json();
-    shas[currentPath] = data.content.sha;
+    shas[path] = data.content.sha;
     showPopup('Saved');
   }
   
   async function deleteCurrentFile() {
-    if (!currentPath) return;
-    if (!confirm(`Delete ${currentPath}?`)) return;
-    const res = await apiRequest(currentPath, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: `Delete ${currentPath}`,
-        sha: shas[currentPath]
-      })
-    });
+    const path = currentPath;
+    if (!path) return;
+    if (!confirm(`Delete ${path}?`)) return;
+    const res = await removeFile(path, `Delete ${path}`);
     if (!res) return;
-    const item = [...fileList.querySelectorAll('a')].find(a => a.textContent === currentPath.split('/').pop());
-    if (item) item.parentElement.remove();
-    editor.setValue('');
-    currentPathEl.querySelector('span').textContent = '';
-    delete shas[currentPath];
-    currentPath = '';
-    updateUrlWithFile(''); // Clear URL param when no file
+    const link = findLink(path);
+    if (link) link.parentElement.remove();
+    delete shas[path];
+    if (currentPath === path) {
+      editor.setValue('');
+      currentPathEl.querySelector('span').textContent = '';
+      currentPath = '';
+      updateUrlWithFile(''); // Clear URL param when no file
+    }
     showPopup('Deleted');
   }
   
   async function renameCurrentFile() {
-    if (!currentPath) return;
-    const currentName = currentPath.split('/').pop();
+    const path = currentPath;
+    if (!path) return;
+    const currentName = path.split('/').pop();
     const newName = prompt('New file name', currentName);
     if (!newName || newName === currentName) return;
-    const newPath = currentPath.replace(currentName, newName);
-    const body = {
-      message: `Rename ${currentPath} to ${newPath}`,
-      content: base64EncodeUtf8(editor.getValue()),
-      sha: shas[currentPath]
-    };
-    const res = await apiRequest(currentPath, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
+    const newPath = path.slice(0, -currentName.length) + newName;
+    const message = `Rename ${path} to ${newPath}`;
+    // The Contents API cannot move a file: create the new path, then delete the old one
+    const res = await putFile(newPath, message);
     if (!res) return;
     const data = await res.json();
-    const link = [...fileList.querySelectorAll('a')].find(a => a.textContent === currentName);
-    if (link) {
-      link.textContent = newName;
-      link.onclick = e => { e.preventDefault(); loadFile(newPath); };
-    }
-    delete shas[currentPath];
     shas[newPath] = data.content.sha;
-    currentPath = newPath;
-    currentPathEl.querySelector('span').textContent = newPath;
+    if (shas[path] && !(await removeFile(path, message))) {
+      fileList.appendChild(fileItem(newName, newPath));
+      return;
+    }
+    delete shas[path];
+    const link = findLink(path);
+    if (link) link.parentElement.replaceWith(fileItem(newName, newPath));
+    if (currentPath === path) {
+      currentPath = newPath;
+      currentPathEl.querySelector('span').textContent = newPath;
+      setModeFromPath(newPath);
+      updateUrlWithFile(newPath);
+    }
     showPopup('Renamed');
   }
   
@@ -482,19 +495,14 @@
     if (!name) return;
     const path = 'tools/' + name;
     if (![...fileList.querySelectorAll('a')].some(a => a.textContent === name)) {
-      const li = document.createElement('li');
-      const a = document.createElement('a');
-      a.href = '#';
-      a.textContent = name;
-      a.addEventListener('click', e => { e.preventDefault(); loadFile(path); });
-      li.appendChild(a);
-      fileList.appendChild(li);
+      fileList.appendChild(fileItem(name, path));
     }
     newFileInput.value = '';
     loadFile(path);
   });
   
   // Initialize on load
+  initMobileToggle();
   if (tokenInput.value) {
     initRepo();
   } else {

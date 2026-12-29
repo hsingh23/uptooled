@@ -737,6 +737,7 @@ async function init() {
   }
   
   function showGrid() {
+    selectedTool = null;
     viewerEl.style.display = 'none';
     gridEl.style.display = 'grid';
     headerEl.classList.remove('hidden');
@@ -751,7 +752,7 @@ async function init() {
     viewerEl.style.display = 'flex';
     headerEl.classList.add('hidden');
     searchContainerEl.classList.add('hidden');
-    if (localStorage.getItem('gh_token')) {
+    if (localStorage.getItem('gh_token') && selectedTool.file.startsWith('tools/')) {
       editFileBtn.style.display = 'flex';
     } else {
       editFileBtn.style.display = 'none';
@@ -767,6 +768,7 @@ async function init() {
     
     // Enhanced keyword display
     keysEl.innerHTML = '';
+    keysEl.style.display = '';
     if (tool.keywords && tool.keywords.length) {
       const keywordContainer = document.createElement('div');
       tool.keywords.forEach(keyword => {
@@ -787,7 +789,8 @@ async function init() {
         if (relTool) {
           const link = document.createElement('a');
           link.href = '#';
-          link.innerHTML = `<i class="fas fa-external-link-alt"></i> ${relTool.title}`;
+          link.innerHTML = '<i class="fas fa-external-link-alt"></i> ';
+          link.append(relTool.title);
           link.addEventListener('click', e => {
             e.preventDefault();
             selectTool(relTool);
@@ -832,10 +835,11 @@ async function init() {
     searchResults.forEach(tool => {
       const item = document.createElement('div');
       item.className = 'search-result-item';
-      item.innerHTML = `
-        <h4>${tool.title}</h4>
-        <p>${tool.description || ''}</p>
-      `;
+      const heading = document.createElement('h4');
+      heading.textContent = tool.title;
+      const desc = document.createElement('p');
+      desc.textContent = tool.description || '';
+      item.append(heading, desc);
       item.addEventListener('click', () => {
         selectTool(tool);
         searchOverlayEl.classList.remove('active');
@@ -879,7 +883,7 @@ async function init() {
     const file = decodeURIComponent(location.hash.slice(1));
     if (file) {
       const tool = allTools.find(t => t.file === file);
-      if (tool) selectTool(tool, false);
+      if (tool && tool !== selectedTool) selectTool(tool, false);
     } else {
       showGrid();
     }

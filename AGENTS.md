@@ -9,10 +9,12 @@ Node metadata generator and a GitHub-backed in-browser editor. Read
 ```bash
 npm run generate   # node generate.js — rebuild tools.json + external-sites.json
 npm run dev        # serve the repo root (npx serve .) for local preview
+npm test           # node --test: generator, gallery, editor and tool scripts
 ```
 
-- There are no tests, no linter, and no bundler. Verification is manual:
-  serve the site and exercise the changed page (see "Verifying changes").
+- There is no linter and no bundler. The tests run each page's own script
+  against a small fake DOM (`test/fake-page.js`); for anything visual, serve
+  the site and exercise the changed page (see "Verifying changes").
 - Netlify runs `node generate.js` on deploy (`netlify.toml`); anything that
   changes a tool's `<title>`/meta description/keywords must be followed by a
   regenerate so the catalog stays in sync.

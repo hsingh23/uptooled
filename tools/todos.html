@@ -119,6 +119,7 @@
             try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
         }
         function saveTodos(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(todos)); }
+        function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>`&#${c.charCodeAt(0)};`); }
         function uid(){ return Math.random().toString(36).slice(2,9); }
 
         function addTodo() {
@@ -217,7 +218,7 @@
                     onmouseover="this.style.transform='translate(4px,-4px)'" onmouseout="this.style.transform='translate(0,0)'">
                     <span class="drag-handle" style="cursor:grab; display:flex; align-items:center; color:#383838;"><i data-lucide="grip-vertical" style="width:16px;height:16px;"></i></span>
                     <div style="width:20px; height:20px; border:2px solid #383838; border-radius:2px; cursor:pointer; background:${todo.completed ? '#53DBC9' : 'transparent'}; display:flex; align-items:center; justify-content:center; flex-shrink:0;" onclick="toggleTodo('${todo.id}')">${todo.completed ? '<i data-lucide="check" style="color:#383838; width:14px; height:14px;"></i>' : ''}</div>
-                    <div class="todo-text" style="flex:1; font-size:16px; ${todo.completed ? 'text-decoration: line-through; color:#A1A1A1;' : ''}" ondblclick="startEdit('${todo.id}')">${todo.text}</div>
+                    <div class="todo-text" style="flex:1; font-size:16px; ${todo.completed ? 'text-decoration: line-through; color:#A1A1A1;' : ''}" ondblclick="startEdit('${todo.id}')">${escapeHtml(todo.text)}</div>
                     <button onclick="startEdit('${todo.id}')" style="background:#FFFFFF; border:2px solid #383838; border-radius:2px; color:#383838; padding:8px 12px; font:400 12px 'Inter', sans-serif; text-transform:uppercase; cursor:pointer; box-shadow:-3px 3px 0 0 #383838;">Edit</button>
                     <button onclick="deleteTodo('${todo.id}')" style="background:#FF7169; border:2px solid #383838; border-radius:2px; color:#383838; padding:8px 12px; font:400 12px 'Inter', sans-serif; text-transform:uppercase; cursor:pointer; box-shadow:-3px 3px 0 0 #383838;">Delete</button>
                 </div>
@@ -274,7 +275,10 @@
         function persistOrderFromDOM(){
             const ids = Array.from(document.querySelectorAll('.todo-row')).map(el=>el.dataset.id);
             const map = Object.fromEntries(todos.map(t=>[t.id,t]));
-            todos = ids.map(id=>map[id]).filter(Boolean);
+            const visible = new Set(ids);
+            const reordered = ids.map(id=>map[id]).filter(Boolean);
+            // Under a filter only some todos are in the DOM; the hidden ones keep their place
+            todos = todos.map(t=> visible.has(t.id) ? reordered.shift() : t);
             saveTodos();
         }
 

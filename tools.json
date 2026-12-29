@@ -2,7 +2,7 @@
   {
     "file": "tools/Calendar Timeline Visualizer.html",
     "title": "Calendar Timeline to Image Visualizer",
-    "description": "A free, interactive tool to create beautiful, color-coded project timelines. Input your project phases, set durations, and instantly generate a shareable visual calendar. Export to PNG or SVG.",
+    "description": "A free, interactive tool to create beautiful, color-coded project timelines. Input your project phases, set durations, and instantly generate a shareable visual calendar. Export to PNG.",
     "keywords": [
       "timeline generator",
       "project timeline",
@@ -42,6 +42,13 @@
     ]
   },
   {
+    "file": "tools/Invoice.html",
+    "title": "AI-Powered Invoice Generator",
+    "description": "",
+    "keywords": [],
+    "related": []
+  },
+  {
     "file": "tools/Masonry Image Collage Generator.html",
     "title": "Masonry Image Collage Generator",
     "description": "Easily create, customize, and download beautiful masonry-style image and video collages online for free. No sign-up required. Upload your files, adjust layouts, and share your creation.",
@@ -65,7 +72,7 @@
   },
   {
     "file": "tools/Poster Creator.html",
-    "title": "Quick Block Text Poster",
+    "title": "Block Text Poster",
     "description": "Create stunning posters with a powerful online tool. Customize text, fonts, colors, and layouts to design your perfect poster.",
     "keywords": [
       "poster creator",
@@ -102,8 +109,63 @@
     ]
   },
   {
+    "file": "tools/dance.html",
+    "title": "Injury Prevention Crash Course",
+    "description": "",
+    "keywords": [],
+    "related": []
+  },
+  {
+    "file": "tools/dropnglow.html",
+    "title": "Drop N' Glow Decision Workbook",
+    "description": "A single-file decision workbook for Drop N' Glow mobile sauna business strategy, pricing, waivers, bookings, memberships, operations, and launch planning.",
+    "keywords": [],
+    "related": []
+  },
+  {
+    "file": "tools/habit-tracker.html",
+    "title": "Habit Tracker — Weekly Rhythm",
+    "description": "Track your daily rhythm with a playful, 2px‑card habit tracker. See streaks, weekly trends, and monthly insights.",
+    "keywords": [
+      "habit tracker",
+      "routines",
+      "streaks",
+      "weekly planner",
+      "circadian rhythm",
+      "monthly trends"
+    ],
+    "related": [
+      "tools/Calendar Timeline Visualizer.html"
+    ]
+  },
+  {
+    "file": "tools/latest-json.html",
+    "title": "PARALLEL NPM UPDATER | latestjson.privacyfirstapps.org",
+    "description": "Check and update NPM dependencies instantly. Parallel requests to NPM, Bun, Yarn registries for maximum speed. Latest JSON privacy first apps.",
+    "keywords": [
+      "npm",
+      "package.json",
+      "update dependencies",
+      "latestjson.privacyfirstapps.org",
+      "semver",
+      "brutalist",
+      "json tools",
+      "parallel fetch"
+    ],
+    "related": [
+      "tools/colors.html"
+    ]
+  },
+  {
     "file": "tools/test.html",
     "title": "Geo Location Extractor",
+    "description": "",
+    "keywords": [],
+    "related": []
+  },
+  {
+    "file": "tools/todos.html",
+    "title": "Todos",
     "description": "",
     "keywords": [],
     "related": []
