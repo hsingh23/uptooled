@@ -642,9 +642,9 @@
                     if (alpha < 128) continue; // Skip transparent pixels
                     
                     // Quantize colors to reduce variations
-                    const quantizedR = Math.round(r / 32) * 32;
-                    const quantizedG = Math.round(g / 32) * 32;
-                    const quantizedB = Math.round(b / 32) * 32;
+                    const quantizedR = Math.min(255, Math.round(r / 32) * 32);
+                    const quantizedG = Math.min(255, Math.round(g / 32) * 32);
+                    const quantizedB = Math.min(255, Math.round(b / 32) * 32);
                     
                     const key = `${quantizedR},${quantizedG},${quantizedB}`;
                     colorMap[key] = (colorMap[key] || 0) + 1;

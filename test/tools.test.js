@@ -100,3 +100,16 @@ test('dependency updater leaves specs without a version alone', () => {
   }
   assert.strictEqual(context.compareVersions('^19.0.0', '19.0.0'), 'current');
 });
+
+test('white stays white in an extracted palette', () => {
+  const pixels = new Uint8ClampedArray(64).fill(255);
+  const { document, evaluate } = loadPage('tools/colors.html', {
+    Image: class { set src(_) { this.width = this.height = 4; this.onload(); } }
+  });
+  const createElement = document.createElement;
+  document.createElement = tag => Object.assign(createElement(tag), {
+    getContext: () => ({ drawImage() {}, getImageData: () => ({ data: pixels }) })
+  });
+  evaluate('currentImage = "x"; extractColorsFromImage()');
+  assert.strictEqual(evaluate('extractedColors.map(c => rgbToHex(c.r, c.g, c.b)).join()'), '#ffffff');
+});
