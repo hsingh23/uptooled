@@ -55,6 +55,7 @@ class FakeElement {
   }
   click() { return this.dispatch('click'); }
   focus() {}
+  setAttribute() {}
 }
 
 // Runs a page's own script against a fake DOM, so tests exercise the shipped file.

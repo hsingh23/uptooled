@@ -726,10 +726,7 @@ HAVE FUN</textarea>
           function cloneState() {
               return {
                   textItems: textItems.map(i => ({...i})),
-                  backgroundImage: backgroundImage ? {
-                      ...backgroundImage,
-                      imgSrc: backgroundImage.img ? backgroundImage.img.src : null
-                  } : null,
+                  backgroundImage: backgroundImage ? {...backgroundImage} : null,
                   ui: {
                       text: textInput.value,
                       margin: marginInput.value,
@@ -762,13 +759,7 @@ HAVE FUN</textarea>
 
           function applyState(state) {
               textItems = state.textItems.map(i => ({...i}));
-              if (state.backgroundImage) {
-                  const img = new Image();
-                  img.src = state.backgroundImage.imgSrc;
-                  backgroundImage = {...state.backgroundImage, img};
-              } else {
-                  backgroundImage = null;
-              }
+              backgroundImage = state.backgroundImage ? {...state.backgroundImage} : null;
               if (state.ui) {
                   textInput.value = state.ui.text;
                   marginInput.value = state.ui.margin;
@@ -810,10 +801,15 @@ HAVE FUN</textarea>
           }
 
           function undo() {
-              if (!undoStack.length) return;
               const current = cloneState();
+              const onScreen = JSON.stringify(current);
+              const isOnScreen = state => JSON.stringify(state) === onScreen;
+              // Most callers save after their change, which leaves the current state on top
+              while (undoStack.length > 1 && isOnScreen(undoStack[undoStack.length - 1])) undoStack.pop();
+              // The oldest state stays, so later edits can still be undone back to it
+              const state = undoStack.length > 1 ? undoStack.pop() : undoStack[0];
+              if (!state || isOnScreen(state)) return;
               redoStack.push(current);
-              const state = undoStack.pop();
               applyState(state);
               updateUndoRedo();
           }
@@ -974,12 +970,14 @@ HAVE FUN</textarea>
 
           function downloadImage() {
               const link = document.createElement('a');
+              draw(true); // Without the selection box
               canvas.toBlob(blob => {
                   link.href = URL.createObjectURL(blob);
                   link.download = 'poster.jpg';
                   link.click();
                   URL.revokeObjectURL(link.href);
               }, 'image/jpeg');
+              draw();
           }
 
           function draw(isExporting = false) {
@@ -1036,7 +1034,8 @@ HAVE FUN</textarea>
               ctx.stroke();
           }
 
-          function resizeCanvas() {
+          // Only changes how large the canvas is shown, so the layout survives a window resize
+          function fitCanvas() {
               const size = sizes[controls.canvasSize.value];
               const container = canvasContainer;
               const containerW = container.clientWidth;
@@ -1044,6 +1043,11 @@ HAVE FUN</textarea>
               const ratio = containerW / containerH > size.width / size.height;
               canvas.style.height = (ratio ? containerH : containerW / (size.width / size.height)) * 0.9 + 'px';
               canvas.style.width = (ratio ? containerH * (size.width / size.height) : containerW) * 0.9 + 'px';
+          }
+
+          function resizeCanvas() {
+              const size = sizes[controls.canvasSize.value];
+              fitCanvas();
               canvas.width = size.width;
               canvas.height = size.height;
               syncTextItems();
@@ -1318,7 +1322,7 @@ HAVE FUN</textarea>
               controls.canvasSize.addEventListener('change', resizeCanvas);
               Object.values(controls.primary).forEach(el => el.addEventListener('input', handleGlobalStyleChange));
               Object.values(controls.secondary).forEach(el => el.addEventListener('input', handleGlobalStyleChange));
-              window.addEventListener('resize', resizeCanvas);
+              window.addEventListener('resize', fitCanvas);
               updateUndoRedo();
               canvas.addEventListener('mousedown', handleMouseDown);
               canvas.addEventListener('mousemove', handleMouseMove);
