@@ -5,7 +5,8 @@
   "main": "generate.js",
   "scripts": {
     "generate": "node generate.js",
-    "dev": "npx serve ."
+    "dev": "npx serve .",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",

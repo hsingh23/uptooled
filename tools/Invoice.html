@@ -857,10 +857,22 @@ Additional notes: Student musician friend rate"
                   }
               }
 
+              // <input type="date"> values are local calendar days, so never go through UTC
+              function toDateInputValue(date) {
+                  const month = String(date.getMonth() + 1).padStart(2, '0');
+                  const day = String(date.getDate()).padStart(2, '0');
+                  return `${date.getFullYear()}-${month}-${day}`;
+              }
+
+              function formatDateInput(value) {
+                  return new Date(`${value}T00:00:00`).toLocaleDateString();
+              }
+
               // Set default dates
               function setDefaultDates() {
-                  const today = new Date().toISOString().split('T')[0];
-                  const twoWeeksFromNow = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                  const now = new Date();
+                  const today = toDateInputValue(now);
+                  const twoWeeksFromNow = toDateInputValue(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14));
 
                   if (!document.getElementById('invoiceDate').value) {
                       document.getElementById('invoiceDate').value = today;
@@ -1093,6 +1105,10 @@ Additional notes: Student musician friend rate"
                           ['finalPrice', 'finalPrice']
                       ];
 
+                      // Empty means "no discount", so a previous invoice's override must not survive
+                      document.getElementById('couponCode').value = '';
+                      document.getElementById('finalPrice').value = '';
+
                       fieldMappings.forEach(([elementId, dataKey]) => {
                           const element = document.getElementById(elementId);
                           if (element && parsedData[dataKey] !== undefined && parsedData[dataKey] !== null && parsedData[dataKey] !== '') {
@@ -1136,12 +1152,12 @@ Additional notes: Student musician friend rate"
 
                   const invoiceDateElement = document.getElementById('invoiceDate');
                   if (invoiceDateElement?.value) {
-                      document.getElementById('previewInvoiceDate').textContent = new Date(invoiceDateElement.value).toLocaleDateString();
+                      document.getElementById('previewInvoiceDate').textContent = formatDateInput(invoiceDateElement.value);
                   }
 
                   const dueDateElement = document.getElementById('dueDate');
                   if (dueDateElement?.value) {
-                      document.getElementById('previewDueDate').textContent = new Date(dueDateElement.value).toLocaleDateString();
+                      document.getElementById('previewDueDate').textContent = formatDateInput(dueDateElement.value);
                   }
 
                   const paymentTerms = document.getElementById('paymentTerms')?.value || 'Net 14';
@@ -1162,13 +1178,13 @@ Additional notes: Student musician friend rate"
                   // Check for price override
                   const finalPriceElement = document.getElementById('finalPrice');
                   const couponCodeElement = document.getElementById('couponCode');
-                  const finalPriceOverride = finalPriceElement ? parseFloat(finalPriceElement.value) : null;
+                  const finalPriceOverride = finalPriceElement ? parseFloat(finalPriceElement.value) : NaN;
                   const couponCode = couponCodeElement ? couponCodeElement.value.trim() : '';
 
                   let finalAmount = calculatedAmount;
                   let discount = 0;
 
-                  if (finalPriceOverride && finalPriceOverride >= 0) {
+                  if (finalPriceOverride >= 0) {
                       finalAmount = finalPriceOverride;
                       discount = calculatedAmount - finalAmount;
                   }

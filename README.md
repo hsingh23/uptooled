@@ -93,7 +93,7 @@ npm run dev        # serve the repo root (npx serve .)
 
 - **Dev:** edit files, run `npm run generate` when tool metadata changes,
   and open the served `index.html`.
-- **Test:** there is no test suite; verify changes by loading the site
+- **Test:** `npm test` covers the scripts; verify anything visual by loading the site
   locally and exercising the affected tool or page.
 - **Build/deploy:** pushes to `main` are built by Netlify (which runs the
   generator); there is no CI workflow in the repo anymore.

@@ -855,9 +855,11 @@
       // Date Utilities
       function getDayKey(date = new Date()) {
         const year = date.getFullYear().toString().slice(-2);
-        const dayOfYear = Math.floor(
-          (date - new Date(date.getFullYear(), 0, 0)) / 86400000
-        );
+        // UTC so the hour lost to daylight saving time doesn't shift the day
+        const dayOfYear =
+          (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) -
+            Date.UTC(date.getFullYear(), 0, 0)) /
+          86400000;
         return `${year}-${dayOfYear}`;
       }
 
@@ -1233,13 +1235,16 @@
         document.getElementById("weekStreakMini").textContent = weekStreak;
 
         // Calculate monthly average
-        const currentMonth = new Date().getMonth();
+        const now = new Date();
         let monthlyTotal = 0;
         let monthlyCount = 0;
 
         Object.entries(habitsData).forEach(([key, data]) => {
           const date = getDateFromKey(key);
-          if (date.getMonth() === currentMonth) {
+          if (
+            date.getMonth() === now.getMonth() &&
+            date.getFullYear() === now.getFullYear()
+          ) {
             monthlyTotal += (data.completed / data.total) * 100;
             monthlyCount++;
           }

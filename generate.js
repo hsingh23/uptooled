@@ -1,18 +1,37 @@
 const fs = require('fs');
 const path = require('path');
 
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+function decodeEntities(text) {
+  return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? match;
+    const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  });
+}
+
+function metaContent(html, name) {
+  const match = html.match(new RegExp(`<meta[^>]+name=['"]${name}['"][^>]+content=(['"])([\\s\\S]*?)\\1`, 'i'));
+  return match ? decodeEntities(match[2]).trim() : '';
+}
+
+function extractMetadata(html, fallbackTitle) {
+  const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
+  return {
+    title: titleMatch ? decodeEntities(titleMatch[1]).trim() : fallbackTitle,
+    description: metaContent(html, 'description'),
+    keywords: metaContent(html, 'keywords').split(',').map(k => k.trim()).filter(Boolean)
+  };
+}
+
 async function generateTools() {
   const toolsDir = path.join(__dirname, 'tools');
   const toolFiles = fs.readdirSync(toolsDir).filter(f => f.endsWith('.html'));
   const tools = toolFiles.map(file => {
     const fullPath = path.join(toolsDir, file);
     const html = fs.readFileSync(fullPath, 'utf8');
-    const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
-    const title = titleMatch ? titleMatch[1].trim() : path.parse(file).name;
-    const descMatch = html.match(/<meta[^>]+name=['"]description['"][^>]+content=['"]([^'"]*)['"][^>]*>/i);
-    const description = descMatch ? descMatch[1].trim() : '';
-    const keyMatch = html.match(/<meta[^>]+name=['"]keywords['"][^>]+content=['"]([^'"]*)['"][^>]*>/i);
-    const keywords = keyMatch ? keyMatch[1].split(',').map(k => k.trim()).filter(Boolean) : [];
+    const { title, description, keywords } = extractMetadata(html, path.parse(file).name);
     return { file: `tools/${file}`, title, description, keywords };
   });
   // determine related tools based on shared keyword tokens
@@ -65,6 +84,7 @@ async function fetchSite(url, useCache, cacheDir) {
   } else {
     try {
       const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       html = await res.text();
       if (useCache) {
         fs.mkdirSync(cacheDir, { recursive: true });
@@ -75,13 +95,7 @@ async function fetchSite(url, useCache, cacheDir) {
       return { file: url, title: url, description: '', keywords: [] };
     }
   }
-  const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
-  const title = titleMatch ? titleMatch[1].trim() : url;
-  const descMatch = html.match(/<meta[^>]+name=['"]description['"][^>]+content=['"]([^'"]*)['"][^>]*>/i);
-  const description = descMatch ? descMatch[1].trim() : '';
-  const keyMatch = html.match(/<meta[^>]+name=['"]keywords['"][^>]+content=['"]([^'"]*)['"][^>]*>/i);
-  const keywords = keyMatch ? keyMatch[1].split(',').map(k => k.trim()).filter(Boolean) : [];
-  return { file: url, title, description, keywords };
+  return { file: url, ...extractMetadata(html, url) };
 }
 
 async function generateExternalSites() {
@@ -104,7 +118,11 @@ async function main() {
   await generateExternalSites();
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { extractMetadata, fetchSite, generateTools };
